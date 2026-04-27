@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediaFit — Redimensionador de Mídia</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --yt: #ff3b3b;
+    --tiktok: #00f2ea;
+    --ig: #e040fb;
+    --accent: #7c6fff;
+    --text: #f0f0ff;
+    --muted: #6b6b8a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 10% 20%, rgba(124,111,255,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 35% at 90% 80%, rgba(224,64,251,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 50% 50%, rgba(0,242,234,0.06) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  header { text-align: center; margin-bottom: 48px; }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    letter-spacing: -2px;
+    background: linear-gradient(135deg, #7c6fff 0%, #e040fb 50%, #00f2ea 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-top: 6px;
+    font-weight: 300;
+  }
+
+  .platforms {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .badge.yt { background: rgba(255,59,59,0.15); color: var(--yt); border: 1px solid rgba(255,59,59,0.3); }
+  .badge.tt { background: rgba(0,242,234,0.12); color: var(--tiktok); border: 1px solid rgba(0,242,234,0.25); }
+  .badge.ig { background: rgba(224,64,251,0.12); color: var(--ig); border: 1px solid rgba(224,64,251,0.25); }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 20px;
+    padding: 52px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(124,111,255,0.06);
+  }
+
+  .upload-zone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(124,111,255,0.04), transparent);
+    pointer-events: none;
+  }
+
+  .upload-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 16px;
+    background: var(--surface2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    border: 1px solid var(--border);
+  }
+
+  .upload-zone h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p { color: var(--muted); font-size: 0.88rem; }
+
+  .upload-zone .hint {
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  #file-input { display: none; }
+
+  .config-panel {
+    margin-top: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px;
+    display: none;
+  }
+
+  .config-panel.visible { display: block; animation: slideUp 0.4s ease; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .platform-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .platform-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    background: var(--surface2);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .platform-card:hover { transform: translateY(-2px); }
+
+  .platform-card.selected {
+    border-color: var(--card-color);
+    background: rgba(var(--card-rgb), 0.08);
+    box-shadow: 0 0 0 1px var(--card-color), 0 8px 24px rgba(var(--card-rgb), 0.15);
+  }
+
+  .platform-card.selected::before {
+    content: 'ok';
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: var(--card-color);
+    color: #000;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+  }
+
+  .platform-card[data-platform="youtube"]   { --card-color: var(--yt);     --card-rgb: 255,59,59; }
+  .platform-card[data-platform="tiktok"]    { --card-color: var(--tiktok); --card-rgb: 0,242,234; }
+  .platform-card[data-platform="instagram"] { --card-color: var(--ig);     --card-rgb: 224,64,251; }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .card-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+
+  .format-select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    padding-right: 30px;
+  }
+
+  .format-size {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 6px;
+    display: block;
+  }
+
+  .quality-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .quality-row label {
+    font-size: 0.88rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .quality-val {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  .preview-area { margin-top: 28px; display: none; }
+  .preview-area.visible { display: block; }
+
+  .preview-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+  }
+
+  .preview-wrap img, .preview-wrap video {
+    max-width: 100%;
+    max-height: 400px;
+    display: block;
+  }
+
+  .file-info {
+    margin-top: 12px;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .info-chip {
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+
+  .info-chip span { color: var(--text); font-weight: 500; }
+
+  .process-btn {
+    width: 100%;
+    margin-top: 28px;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent), #b46fff);
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: none;
+  }
+
+  .process-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(124,111,255,0.3); }
+  .process-btn:active { transform: translateY(0); }
+  .process-btn.visible { display: block; }
+  .process-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .progress-bar {
+    margin-top: 16px;
+    background: var(--surface2);
+    border-radius: 8px;
+    height: 6px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar.visible { display: block; }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #e040fb);
+    border-radius: 8px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .progress-label {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-align: center;
+    display: none;
+  }
+  .progress-label.visible { display: block; }
+
+  .results { margin-top: 28px; display: none; }
+  .results.visible { display: block; animation: slideUp 0.4s ease; }
+
+  .result-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .result-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .result-thumb {
+    width: 100%;
+    aspect-ratio: 16/9;
+    object-fit: cover;
+    display: block;
+    background: var(--surface);
+  }
+
+  .result-body { padding: 14px; }
+
+  .result-platform {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+
+  .result-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .download-btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+  .download-btn:hover { opacity: 0.8; }
+
+  #work-canvas { display: none; }
+
+  .notice {
+    margin-top: 32px;
+    padding: 14px 18px;
+    background: rgba(255,200,50,0.07);
+    border: 1px solid rgba(255,200,50,0.2);
+    border-radius: 12px;
+    font-size: 0.82rem;
+    color: rgba(255,200,150,0.85);
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">MediaFit</div>
+    <div class="tagline">Redimensione fotos e videos para cada plataforma</div>
+    <div class="platforms">
+      <span class="badge yt">YouTube</span>
+      <span class="badge tt">TikTok</span>
+      <span class="badge ig">Instagram</span>
+    </div>
+  </header>
+
+  <div class="upload-zone" id="upload-zone">
+    <div class="upload-icon">&#128193;</div>
+    <h3>Arraste ou clique para enviar</h3>
+    <p>Fotos (JPG, PNG, WebP) e Videos (MP4, WebM, MOV)</p>
+    <p class="hint">Tamanho maximo: 10000 MB</p>
+    <input type="file" id="file-input" accept="image/*,video/*">
+  </div>
+
+  <div class="preview-area" id="preview-area">
+    <div class="section-title">Arquivo carregado</div>
+    <div class="preview-wrap" id="preview-wrap"></div>
+    <div class="file-info" id="file-info"></div>
+  </div>
+
+  <div class="config-panel" id="config-panel">
+
+    <div class="section-title">Escolha as plataformas de destino</div>
+    <div class="platform-grid">
+
+      <div class="platform-card" data-platform="youtube" onclick="togglePlatform(this)">
+        <div class="card-header">
+          <div class="card-icon" style="background:rgba(255,59,59,0.15)">&#9654;</div>
+          <div class="card-name" style="color:var(--yt)">YouTube</div>
+        </div>
+        <select class="format-select" id="yt-format" onclick="event.stopPropagation()" onchange="updateFormatSize('youtube',this.value)">
+          <option value="1920x1080">Horizontal 16:9 - 1920x1080 Full HD</option>
+          <option value="2560x1440">Horizontal 16:9 - 2560x1440 2K</option>
+          <option value="3840x2160">Horizontal 16:9 - 3840x2160 4K</option>
+          <option value="1080x1920">Shorts Vertical - 1080x1920</option>
+          <option value="1080x1080">Quadrado - 1080x1080</option>
+        </select>
+        <span class="format-size" id="yt-size">1920 x 1080 px</span>
+      </div>
+
+      <div class="platform-card" data-platform="tiktok" onclick="togglePlatform(this)">
+        <div class="card-header">
+          <div class="card-icon" style="background:rgba(0,242,234,0.12)">&#9835;</div>
+          <div class="card-name" style="color:var(--tiktok)">TikTok</div>
+        </div>
+        <select class="format-select" id="tt-format" onclick="event.stopPropagation()" onchange="updateFormatSize('tiktok',this.value)">
+          <option value="1080x1920">Vertical 9:16 - 1080x1920 padrao</option>
+          <option value="1080x1080">Quadrado - 1080x1080</option>
+          <option value="1920x1080">Horizontal 16:9 - 1920x1080</option>
+        </select>
+        <span class="format-size" id="tt-size">1080 x 1920 px</span>
+      </div>
+
+      <div class="platform-card" data-platform="instagram" onclick="togglePlatform(this)">
+        <div class="card-header">
+          <div class="card-icon" style="background:rgba(224,64,251,0.12)">&#10070;</div>
+          <div class="card-name" style="color:var(--ig)">Instagram</div>
+        </div>
+        <select class="format-select" id="ig-format" onclick="event.stopPropagation()" onchange="updateFormatSize('instagram',this.value)">
+          <option value="1080x1080">Feed Quadrado - 1080x1080</option>
+          <option value="1080x1350">Feed Retrato - 1080x1350 4:5</option>
+          <option value="1080x566">Feed Paisagem - 1080x566</option>
+          <option value="1080x1920">Reels e Stories - 1080x1920 9:16</option>
+        </select>
+        <span class="format-size" id="ig-size">1080 x 1080 px</span>
+      </div>
+
+    </div>
+
+    <div class="section-title">Qualidade de exportacao (imagens)</div>
+    <div class="quality-row">
+      <label>Qualidade JPEG</label>
+      <input type="range" id="quality-slider" min="50" max="100" value="90"
+        oninput="document.getElementById('quality-val').textContent=this.value+'%'">
+      <div class="quality-val" id="quality-val">90%</div>
+    </div>
+
+  </div>
+
+  <button class="process-btn" id="process-btn" onclick="processMedia()">
+    Processar e Gerar Arquivos
+  </button>
+
+  <div class="progress-bar" id="progress-bar">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+  <div class="progress-label" id="progress-label"></div>
+
+  <div class="results" id="results">
+    <div class="section-title">Arquivos prontos para download</div>
+    <div class="result-cards" id="result-cards"></div>
+  </div>
+
+  <div class="notice">
+    <strong>Nota sobre videos:</strong> O processamento de video no navegador ocorre frame a frame via canvas. Para videos grandes, recomenda-se usar FFmpeg ou HandBrake. Fotos sao processadas completamente no navegador.
+  </div>
+
+</div>
+
+<canvas id="work-canvas"></canvas>
+
+<script>
+var currentFile = null;
+var fileType = null;
+var selectedPlatforms = {};
+
+var platforms = {
+  youtube:   { label:'YouTube',   color:'#ff3b3b', formatId:'yt-format', sizeId:'yt-size' },
+  tiktok:    { label:'TikTok',    color:'#00f2ea', formatId:'tt-format', sizeId:'tt-size' },
+  instagram: { label:'Instagram', color:'#e040fb', formatId:'ig-format', sizeId:'ig-size' }
+};
+
+var zone = document.getElementById('upload-zone');
+zone.addEventListener('click', function(){ document.getElementById('file-input').click(); });
+zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', function(){ zone.classList.remove('drag-over'); });
+zone.addEventListener('drop', function(e){
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById('file-input').addEventListener('change', function(e){
+  if(e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file){
+  currentFile = file;
+  fileType = file.type.indexOf('image') === 0 ? 'image' : 'video';
+  var url = URL.createObjectURL(file);
+  var wrap = document.getElementById('preview-wrap');
+  wrap.innerHTML = '';
+  if(fileType === 'image'){
+    var img = document.createElement('img');
+    img.src = url;
+    img.style.maxWidth = '100%';
+    img.style.maxHeight = '380px';
+    wrap.appendChild(img);
+  } else {
+    var vid = document.createElement('video');
+    vid.src = url;
+    vid.controls = true;
+    vid.style.maxWidth = '100%';
+    vid.style.maxHeight = '380px';
+    wrap.appendChild(vid);
+  }
+  var size = (file.size / (1024*1024)).toFixed(2);
+  document.getElementById('file-info').innerHTML =
+    '<div class="info-chip">Tipo: <span>' + (file.type||'desconhecido') + '</span></div>' +
+    '<div class="info-chip">Tamanho: <span>' + size + ' MB</span></div>' +
+    '<div class="info-chip">Nome: <span>' + file.name + '</span></div>';
+  document.getElementById('preview-area').classList.add('visible');
+  document.getElementById('config-panel').classList.add('visible');
+  document.getElementById('results').classList.remove('visible');
+  document.getElementById('result-cards').innerHTML = '';
+  selectedPlatforms = {};
+  var cards = document.querySelectorAll('.platform-card');
+  for(var i=0;i<cards.length;i++) cards[i].classList.remove('selected');
+  updateProcessBtn();
+}
+
+function togglePlatform(card){
+  var p = card.getAttribute('data-platform');
+  if(selectedPlatforms[p]){
+    delete selectedPlatforms[p];
+    card.classList.remove('selected');
+  } else {
+    selectedPlatforms[p] = true;
+    card.classList.add('selected');
+  }
+  updateProcessBtn();
+}
+
+function updateProcessBtn(){
+  var btn = document.getElementById('process-btn');
+  var hasPlat = Object.keys(selectedPlatforms).length > 0;
+  if(currentFile && hasPlat){
+    btn.classList.add('visible');
+  } else {
+    btn.classList.remove('visible');
+  }
+}
+
+function updateFormatSize(platform, value){
+  var parts = value.split('x');
+  document.getElementById(platforms[platform].sizeId).textContent = parts[0] + ' x ' + parts[1] + ' px';
+}
+
+function getTargetDims(pKey){
+  var p = platforms[pKey];
+  var val = document.getElementById(p.formatId).value;
+  var parts = val.split('x');
+  return { w: parseInt(parts[0]), h: parseInt(parts[1]) };
+}
+
+function setProgress(pct, msg){
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = msg;
+}
+
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+
+function resizeImage(file, pKey){
+  var dims = getTargetDims(pKey);
+  var w = dims.w, h = dims.h;
+  var quality = parseInt(document.getElementById('quality-slider').value) / 100;
+  return new Promise(function(resolve){
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function(){
+      var canvas = document.getElementById('work-canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      var scale = Math.max(w/img.width, h/img.height);
+      var sw = img.width*scale;
+      var sh = img.height*scale;
+      var sx = (w-sw)/2;
+      var sy = (h-sh)/2;
+      ctx.fillStyle='#000';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,sx,sy,sw,sh);
+      var dataUrl = canvas.toDataURL('image/jpeg', quality);
+      URL.revokeObjectURL(url);
+      resolve({ pKey:pKey, dataUrl:dataUrl, w:w, h:h, ext:'jpg', type:'image' });
+    };
+    img.src = url;
+  });
+}
+
+function resizeVideo(file, pKey){
+  var dims = getTargetDims(pKey);
+  var w = dims.w, h = dims.h;
+  return new Promise(function(resolve){
+    var video = document.createElement('video');
+    var url = URL.createObjectURL(file);
+    video.src = url;
+    video.muted = true;
+    video.onloadeddata = function(){
+      var canvas = document.getElementById('work-canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      var scale = Math.max(w/video.videoWidth, h/video.videoHeight);
+      var sw = video.videoWidth*scale;
+      var sh = video.videoHeight*scale;
+      var sx = (w-sw)/2;
+      var sy = (h-sh)/2;
+      var stream = canvas.captureStream(30);
+      var chunks = [];
+      var mime = 'video/webm';
+      if(MediaRecorder.isTypeSupported('video/webm;codecs=vp9')) mime = 'video/webm;codecs=vp9';
+      var rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:5000000 });
+      rec.ondataavailable = function(e){ if(e.data.size>0) chunks.push(e.data); };
+      rec.onstop = function(){
+        var blob = new Blob(chunks, { type:mime });
+        var dataUrl = URL.createObjectURL(blob);
+        URL.revokeObjectURL(url);
+        resolve({ pKey:pKey, dataUrl:dataUrl, w:w, h:h, ext:'webm', type:'video', blob:blob });
+      };
+      rec.start();
+      video.play();
+      function drawFrame(){
+        if(video.ended || video.paused){ rec.stop(); return; }
+        ctx.fillStyle='#000';
+        ctx.fillRect(0,0,w,h);
+        ctx.drawImage(video,sx,sy,sw,sh);
+        requestAnimationFrame(drawFrame);
+      }
+      requestAnimationFrame(drawFrame);
+    };
+    video.load();
+  });
+}
+
+function processMedia(){
+  if(!currentFile) return;
+  var list = Object.keys(selectedPlatforms);
+  if(list.length === 0) return;
+  var btn = document.getElementById('process-btn');
+  btn.disabled = true;
+  document.getElementById('progress-bar').classList.add('visible');
+  document.getElementById('progress-label').classList.add('visible');
+  document.getElementById('results').classList.remove('visible');
+  document.getElementById('result-cards').innerHTML = '';
+  var results = [];
+  var total = list.length;
+  var i = 0;
+
+  function processNext(){
+    if(i >= list.length){
+      setProgress(100,'Concluido!');
+      setTimeout(function(){
+        renderResults(results);
+        btn.disabled = false;
+        document.getElementById('progress-bar').classList.remove('visible');
+        document.getElementById('progress-label').classList.remove('visible');
+        document.getElementById('progress-fill').style.width = '0%';
+      }, 400);
+      return;
+    }
+    var pKey = list[i];
+    setProgress(Math.round((i/total)*80), 'Processando ' + platforms[pKey].label + '...');
+    var promise = fileType === 'image' ? resizeImage(currentFile,pKey) : resizeVideo(currentFile,pKey);
+    promise.then(function(result){
+      results.push(result);
+      i++;
+      setTimeout(processNext, 60);
+    }).catch(function(e){
+      console.error(e);
+      i++;
+      setTimeout(processNext, 60);
+    });
+  }
+
+  processNext();
+}
+
+function renderResults(results){
+  var container = document.getElementById('result-cards');
+  container.innerHTML = '';
+  for(var i=0;i<results.length;i++){
+    var r = results[i];
+    var p = platforms[r.pKey];
+    var sel = document.getElementById(p.formatId);
+    var formatLabel = sel.options[sel.selectedIndex].text;
+    var card = document.createElement('div');
+    card.className = 'result-card';
+    var thumbHtml = r.type === 'image'
+      ? '<img class="result-thumb" src="' + r.dataUrl + '">'
+      : '<video class="result-thumb" src="' + r.dataUrl + '" muted playsinline controls></video>';
+    var fileName = 'mediafit_' + r.pKey + '_' + r.w + 'x' + r.h + '.' + r.ext;
+    card.innerHTML = thumbHtml +
+      '<div class="result-body">' +
+        '<div class="result-platform" style="color:' + p.color + '">' + p.label + '</div>' +
+        '<div class="result-meta">' + formatLabel + ' &middot; ' + r.w + 'x' + r.h + 'px</div>' +
+        '<a class="download-btn" style="color:' + p.color + ';border-color:' + p.color + '" download="' + fileName + '" id="dlbtn_' + r.pKey + '">Baixar ' + r.ext.toUpperCase() + '</a>' +
+      '</div>';
+    container.appendChild(card);
+    var link = document.getElementById('dlbtn_' + r.pKey);
+    link.href = r.blob ? URL.createObjectURL(r.blob) : r.dataUrl;
+  }
+  document.getElementById('results').classList.add('visible');
+  document.getElementById('results').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+</script>
+</body>
+</html>
